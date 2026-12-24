@@ -21,16 +21,28 @@ button{grid-column:1/-1;font:800 22px "Barlow Condensed",sans-serif;background:v
 button:disabled{opacity:.5}
 p{margin:0}
 img{max-width:100%}
+[hidden]{display:none!important}
+select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid #888;padding:10px}
+.check{display:flex;gap:8px;align-items:center}.check input{width:22px;height:22px}
 </style>
 <main>
 <h1>Ngwitas promo flyer maker</h1>
 <canvas id="c" width="1372" height="1147" aria-label="Flyer preview"></canvas>
 <form onsubmit="return false">
 <label class="wide">Product photo<input id="file" type="file" accept="image/*"></label>
-<label>Old price (K)<input id="old" inputmode="numeric" value="2800"></label>
-<label>Promo price (K)<input id="now" inputmode="numeric" value="2300"></label>
+<label class="wide">Flyer type<select id="type"><option value="promo">Promo (old and new price)</option><option value="regular">Regular price only</option><option value="none">No price</option></select></label>
+<label id="oldBox">Old price (K)<input id="old" inputmode="numeric" value="2800"></label>
+<label><span id="nowT">Promo price (K)</span><input id="now" inputmode="numeric" value="2300"></label>
 <label class="wide">Photo zoom (drag the flyer to move the photo)<input id="zoom" type="range" min="0.5" max="2.5" step="0.01" value="1"></label>
+<label>Price is<select id="unit"><option value="EACH">Each</option><option value="PER SET">Per set</option><option value="">Not shown</option></select></label>
+<label>Product name<input id="name" placeholder="Optional"></label>
+<label class="wide">Promo condition<select id="preset"><option value="0">Buy 3 or more</option><option value="2">Buy 5 or more</option><option value="3">Limited time offer</option><option value="4">Festive special</option><option value="1">No condition</option><option value="x">My own words (type below)</option></select></label>
+<label>Top line<input id="c1" value="Buy 3 or more..."></label>
+<label>Bottom line<input id="c2" value="Get the promo price!"></label>
+<label class="check"><input id="label" type="checkbox" checked>Special Promo label</label>
+<label class="check"><input id="badgeOn" type="checkbox" checked>Quality Work badge</label>
 <button id="save" type="button" disabled>Save flyer</button>
+<button id="share" type="button" disabled hidden>Share flyer</button>
 <p class="wide" id="msg" role="status">Choose a photo to start.</p>
 <img id="out" class="wide" alt="" hidden>
 </form>
@@ -61,30 +73,61 @@ function draw(){
     g.save();g.translate(2*(x+w),0);g.scale(-1,1);g.drawImage(photo,x,y,w,h);g.restore();
   }
   const old=$('old').value.replace(/^\s*k\s*/i,'').trim(),now=$('now').value.replace(/^\s*k\s*/i,'').trim();
+  const type=$('type').value;
   g.save();g.translate(975,30);g.scale(S,S);g.translate(-975,-30);
-  if(old){
+  if(old&&type=='promo'){
     brush(628,52,286,106,'#0d0b0b');
     const w=text('K '+old,771,137,98,270);
     g.strokeStyle='#c4151c';g.lineWidth=7;g.beginPath();g.moveTo(771-w/2-12,134);g.lineTo(771+w/2+12,72);g.stroke();
   }
-  if(now){
+  if(now&&type!='none'){
     brush(627,161,318,168,'#8c0b0b');
     text('K'+now,786,290,162,304);
-    text('EACH',888,322,42,90);
-    g.strokeStyle=g.fillStyle='#ffb400';g.lineWidth=10;g.beginPath();g.moveTo(487,214);g.quadraticCurveTo(515,150,580,145);g.stroke();
-    g.beginPath();g.moveTo(610,140);g.lineTo(568,122);g.lineTo(575,168);g.fill();
+    text($('unit').value,888,322,42,130);
+    if($('label').checked){g.strokeStyle=g.fillStyle='#ffb400';g.lineWidth=10;g.beginPath();g.moveTo(487,214);g.quadraticCurveTo(515,150,580,145);g.stroke();
+    g.beginPath();g.moveTo(610,140);g.lineTo(568,122);g.lineTo(575,168);g.fill();}
   }
   g.restore();
   parts.forEach(({i,x,y},n)=>{
     if(!i.complete||!i.naturalWidth)return;
     const s=n>1?S:1,w=i.naturalWidth*s,h=i.naturalHeight*s;
+    if(n==1&&!$('badgeOn').checked||n==2&&!$('label').checked||n==3&&!isDefault())return;
     g.drawImage(i,x,n==3?y+i.naturalHeight-h:y,w,h);
   });
+  extras();
 }
-['old','now','zoom'].forEach(id=>$(id).oninput=()=>{$('out').hidden=true;draw()});
+const PRE=[['Buy 3 or more...','Get the promo price!'],['',''],['Buy 5 or more...','Get the promo price!'],['Limited time offer','While stocks last!'],['Festive special','Order yours today!']];
+function isDefault(){return $('c1').value.trim()==PRE[0][0]&&$('c2').value.trim()==PRE[0][1]}
+function extras(){
+  const a=$('c1').value.trim().toUpperCase(),b=$('c2').value.trim().toUpperCase(),name=$('name').value.trim().toUpperCase();
+  if((a||b)&&!isDefault()){
+    brush(56,1010,440,118,'#0d0b0b');
+    let size=66;
+    do g.font=`800 ${size}px "Barlow Condensed",Impact,sans-serif`;while(g.measureText(a).width>410&&--size>20);
+    const [first,...rest]=a.split(/\s+/),x=276-g.measureText(a).width/2;
+    g.textAlign='left';g.fillStyle='#fff';g.fillText(first,x,1068);
+    g.fillStyle='#ffb400';g.fillText(rest.join(' '),x+g.measureText(first+' ').width,1068);
+    text(b,276,1115,46,410);
+  }
+  if(name){
+    const y=$('label').checked?232:32;
+    g.font='800 48px "Barlow Condensed",Impact,sans-serif';g.textAlign='left';
+    g.fillStyle='#ffb400';g.fillRect(36,y,Math.min(g.measureText(name).width,520)+36,66);
+    g.fillStyle='#111';g.fillText(name,54,y+50,520);
+  }
+}
+$('preset').onchange=()=>{const v=PRE[$('preset').value];if(v)[$('c1').value,$('c2').value]=v;$('out').hidden=true;draw()};
+$('type').onchange=()=>{
+  const t=$('type').value,p=t=='promo';
+  $('oldBox').hidden=!p;$('nowT').parentNode.hidden=t=='none';$('nowT').textContent=p?'Promo price (K)':'Price (K)';
+  $('label').checked=p;$('preset').value=p?'0':'1';$('preset').onchange();
+};
+if(navigator.canShare&&navigator.canShare({files:[new File([''],'a.png',{type:'image/png'})]}))$('share').hidden=false;
+$('share').onclick=()=>cv.toBlob(b=>navigator.share({files:[new File([b],'ngwitas-flyer.png',{type:'image/png'})]}).catch(e=>{if(e.name!='AbortError')$('msg').textContent='Sharing is not available here. Use Save flyer.'}),'image/png');
+['old','now','zoom','unit','name','c1','c2','label','badgeOn'].forEach(id=>$(id).oninput=()=>{$('out').hidden=true;draw()});
 $('file').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
-  try{photo=await createImageBitmap(f);px=.5;py=.6;$('zoom').value=1;$('save').disabled=false;$('out').hidden=true;$('msg').textContent='Check the prices, then save.';draw()}
+  try{photo=await createImageBitmap(f);px=.5;py=.6;$('zoom').value=1;$('save').disabled=$('share').disabled=false;$('out').hidden=true;$('msg').textContent='Check the prices, then save.';draw()}
   catch{$('msg').textContent='That photo could not be opened. Try a JPG or PNG.'}
 };
 cv.onpointerdown=e=>{last=e;cv.setPointerCapture(e.pointerId)};
